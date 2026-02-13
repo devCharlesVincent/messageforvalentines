@@ -611,7 +611,6 @@
      RUNAWAY NO
   ════════════════ */
   let noCount = 0;
-  let dodgeEnabled = false;
   const yesLabels = [
     'Yes, always 🌹',
     'Of course! 🌹',
@@ -625,72 +624,84 @@
   const noBtn = document.getElementById('noBtn');
   const section = document.getElementById('ask');
 
-  // Position the NO button initially
+  // Set initial position
   noBtn.style.position = 'absolute';
   noBtn.style.left = '60%';
   noBtn.style.top  = '50%';
 
-  // Real-time cursor dodging
-  section.addEventListener('mousemove', (e) => {
-    if (!dodgeEnabled) return;
+  function dodgeAway(e) {
+    e.preventDefault();
 
     const sRect = section.getBoundingClientRect();
     const bw = noBtn.offsetWidth;
     const bh = noBtn.offsetHeight;
+    const maxX = sRect.width  - bw - 16;
+    const maxY = sRect.height - bh - 16;
 
-    // Cursor position relative to section
-    const cx = e.clientX - sRect.left;
-    const cy = e.clientY - sRect.top;
+    // Get click/tap position relative to section
+    const cx = (e.touches ? e.touches[0].clientX : e.clientX) - sRect.left;
+    const cy = (e.touches ? e.touches[0].clientY : e.clientY) - sRect.top;
 
-    // NO button center
+    // Button center
     const btnX = parseFloat(noBtn.style.left) + bw / 2;
     const btnY = parseFloat(noBtn.style.top)  + bh / 2;
 
-    // Distance from cursor to button center
-    const dx = btnX - cx;
-    const dy = btnY - cy;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    const threshold = 110;
+    // YES button bounds (it's centered via flexbox, so approximate center)
+    const yesBtn  = document.getElementById('yesBtn');
+    const yesRect = yesBtn.getBoundingClientRect();
+    const yesCX   = yesRect.left - sRect.left + yesRect.width  / 2;
+    const yesCY   = yesRect.top  - sRect.top  + yesRect.height / 2;
+    const safeRadius = yesRect.width * 1.1 + bw / 2; // keep this far from YES
 
-    if (dist < threshold) {
-      noCount++;
+    // Flee away from click
+    const angle = Math.atan2(btnY - cy, btnX - cx);
+    const flee  = 180 + Math.random() * 100;
 
-      // Flee direction — opposite of cursor
-      const angle = Math.atan2(dy, dx);
-      const flee  = 160 + Math.random() * 80;
+    let newX = btnX + Math.cos(angle) * flee - bw / 2;
+    let newY = btnY + Math.sin(angle) * flee - bh / 2;
 
-      let newX = btnX + Math.cos(angle) * flee - bw / 2;
-      let newY = btnY + Math.sin(angle) * flee - bh / 2;
+    // Clamp inside section
+    newX = Math.max(8, Math.min(newX, maxX));
+    newY = Math.max(8, Math.min(newY, maxY));
 
-      // Clamp inside section
-      const maxX = sRect.width  - bw - 16;
-      const maxY = sRect.height - bh - 16;
+    // Check if landing too close to YES button — if so, reflect to opposite side
+    const landCX = newX + bw / 2;
+    const landCY = newY + bh / 2;
+    const distToYes = Math.sqrt((landCX - yesCX) ** 2 + (landCY - yesCY) ** 2);
+
+    if (distToYes < safeRadius) {
+      // Push to the opposite side of the YES button
+      const awayAngle = Math.atan2(landCY - yesCY, landCX - yesCX);
+      newX = yesCX + Math.cos(awayAngle) * (safeRadius + 20) - bw / 2;
+      newY = yesCY + Math.sin(awayAngle) * (safeRadius + 20) - bh / 2;
+
+      // Re-clamp after correction
       newX = Math.max(8, Math.min(newX, maxX));
       newY = Math.max(8, Math.min(newY, maxY));
-
-      noBtn.style.transition = 'left .18s cubic-bezier(.68,-0.55,.27,1.55), top .18s cubic-bezier(.68,-0.55,.27,1.55)';
-      noBtn.style.left = newX + 'px';
-      noBtn.style.top  = newY + 'px';
-
-      // Grow YES button
-      const yesBtn = document.getElementById('yesBtn');
-      const scale  = Math.min(1 + noCount * 0.12, 2.4);
-      yesBtn.style.transform  = `scale(${scale})`;
-      yesBtn.style.transition = 'transform .3s cubic-bezier(.68,-0.55,.27,1.55), box-shadow .3s, background .3s';
-      yesBtn.style.boxShadow  = `0 ${8 + noCount*4}px ${28 + noCount*8}px rgba(196,51,79,${Math.min(.5 + noCount*.08, .95)})`;
-      yesBtn.style.background = noCount > 2 ? 'var(--red-lt)' : 'var(--red)';
-      yesBtn.textContent = yesLabels[Math.min(noCount, yesLabels.length - 1)];
-
-      // Fade out NO button gradually
-      if (noCount >= 5) {
-        noBtn.style.opacity = String(Math.max(0.06, 1 - noCount * .12));
-      }
     }
-  });
 
-  // Enable dodging once cursor enters the ask section
-  section.addEventListener('mouseenter', () => { dodgeEnabled = true; });
-  section.addEventListener('mouseleave', () => { dodgeEnabled = false; });
+    noBtn.style.transition = 'left .2s cubic-bezier(.68,-0.55,.27,1.55), top .2s cubic-bezier(.68,-0.55,.27,1.55)';
+    noBtn.style.left = newX + 'px';
+    noBtn.style.top  = newY + 'px';
+
+    noCount++;
+
+    // Grow YES button
+    const scale  = Math.min(1 + noCount * 0.14, 2.4);
+    yesBtn.style.transform  = `scale(${scale})`;
+    yesBtn.style.transition = 'transform .3s cubic-bezier(.68,-0.55,.27,1.55), box-shadow .3s, background .3s';
+    yesBtn.style.boxShadow  = `0 ${8 + noCount*4}px ${28 + noCount*8}px rgba(196,51,79,${Math.min(.5 + noCount*.08, .95)})`;
+    yesBtn.style.background = noCount > 2 ? 'var(--red-lt)' : 'var(--red)';
+    yesBtn.textContent = yesLabels[Math.min(noCount, yesLabels.length - 1)];
+
+    // Fade out NO button gradually
+    if (noCount >= 5) {
+      noBtn.style.opacity = String(Math.max(0.06, 1 - noCount * .12));
+    }
+  }
+
+  noBtn.addEventListener('click',      dodgeAway);
+  noBtn.addEventListener('touchstart', dodgeAway);
 
   /* ════════════════
      YES — PETAL BURST
