@@ -575,7 +575,7 @@
 
     <div class="btn-row" id="btnRow">
       <button class="btn btn-yes" id="yesBtn" onclick="sayYes()">Yes, always 🌹</button>
-      <button class="btn btn-no"  id="noBtn"  onmouseover="runAway(this)" ontouchstart="runAway(this)">No</button>
+      <button class="btn btn-no"  id="noBtn">No</button>
     </div>
   </div>
 
@@ -611,41 +611,86 @@
      RUNAWAY NO
   ════════════════ */
   let noCount = 0;
+  let dodgeEnabled = false;
   const yesLabels = [
     'Yes, always 🌹',
     'Of course! 🌹',
-    'YES!! 🌹💕',
-    'OBVIOUSLY YES!! 🌹',
-    'YES YES YES!! 🌹🌹',
-    'JUST SAY YES 🥺🌹',
-    'CLICK HERE ROSE!! 🌹💖'
+    'YES!! 💕',
+    'OBVIOUSLY YES!!',
+    'YES YES YES!!',
+    'JUST SAY YES 🥺',
+    'CLICK HERE ROSE!! 💖'
   ];
 
-  function runAway(btn) {
-    const section = document.getElementById('ask');
-    const bw = btn.offsetWidth, bh = btn.offsetHeight;
-    const maxX = section.offsetWidth  - bw - 20;
-    const maxY = section.offsetHeight - bh - 20;
+  const noBtn = document.getElementById('noBtn');
+  const section = document.getElementById('ask');
 
-    btn.style.position   = 'absolute';
-    btn.style.left       = Math.floor(Math.random() * maxX) + 'px';
-    btn.style.top        = Math.floor(Math.random() * maxY) + 'px';
-    btn.style.transition = 'left .17s cubic-bezier(.68,-0.55,.27,1.55), top .17s cubic-bezier(.68,-0.55,.27,1.55)';
+  // Position the NO button initially
+  noBtn.style.position = 'absolute';
+  noBtn.style.left = '60%';
+  noBtn.style.top  = '50%';
 
-    noCount++;
+  // Real-time cursor dodging
+  section.addEventListener('mousemove', (e) => {
+    if (!dodgeEnabled) return;
 
-    const yesBtn = document.getElementById('yesBtn');
-    const scale  = Math.min(1 + noCount * 0.15, 2.4);
-    yesBtn.style.transform  = `scale(${scale})`;
-    yesBtn.style.transition = 'transform .3s cubic-bezier(.68,-0.55,.27,1.55), box-shadow .3s, background .3s';
-    yesBtn.style.boxShadow  = `0 ${8 + noCount*5}px ${28 + noCount*10}px rgba(196,51,79,${Math.min(.5 + noCount*.1, .95)})`;
-    yesBtn.style.background = noCount > 2 ? 'var(--red-lt)' : 'var(--red)';
-    yesBtn.textContent = yesLabels[Math.min(noCount, yesLabels.length - 1)];
+    const sRect = section.getBoundingClientRect();
+    const bw = noBtn.offsetWidth;
+    const bh = noBtn.offsetHeight;
 
-    if (noCount >= 4) {
-      btn.style.opacity = String(Math.max(0.06, 1 - noCount * .17));
+    // Cursor position relative to section
+    const cx = e.clientX - sRect.left;
+    const cy = e.clientY - sRect.top;
+
+    // NO button center
+    const btnX = parseFloat(noBtn.style.left) + bw / 2;
+    const btnY = parseFloat(noBtn.style.top)  + bh / 2;
+
+    // Distance from cursor to button center
+    const dx = btnX - cx;
+    const dy = btnY - cy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const threshold = 110;
+
+    if (dist < threshold) {
+      noCount++;
+
+      // Flee direction — opposite of cursor
+      const angle = Math.atan2(dy, dx);
+      const flee  = 160 + Math.random() * 80;
+
+      let newX = btnX + Math.cos(angle) * flee - bw / 2;
+      let newY = btnY + Math.sin(angle) * flee - bh / 2;
+
+      // Clamp inside section
+      const maxX = sRect.width  - bw - 16;
+      const maxY = sRect.height - bh - 16;
+      newX = Math.max(8, Math.min(newX, maxX));
+      newY = Math.max(8, Math.min(newY, maxY));
+
+      noBtn.style.transition = 'left .18s cubic-bezier(.68,-0.55,.27,1.55), top .18s cubic-bezier(.68,-0.55,.27,1.55)';
+      noBtn.style.left = newX + 'px';
+      noBtn.style.top  = newY + 'px';
+
+      // Grow YES button
+      const yesBtn = document.getElementById('yesBtn');
+      const scale  = Math.min(1 + noCount * 0.12, 2.4);
+      yesBtn.style.transform  = `scale(${scale})`;
+      yesBtn.style.transition = 'transform .3s cubic-bezier(.68,-0.55,.27,1.55), box-shadow .3s, background .3s';
+      yesBtn.style.boxShadow  = `0 ${8 + noCount*4}px ${28 + noCount*8}px rgba(196,51,79,${Math.min(.5 + noCount*.08, .95)})`;
+      yesBtn.style.background = noCount > 2 ? 'var(--red-lt)' : 'var(--red)';
+      yesBtn.textContent = yesLabels[Math.min(noCount, yesLabels.length - 1)];
+
+      // Fade out NO button gradually
+      if (noCount >= 5) {
+        noBtn.style.opacity = String(Math.max(0.06, 1 - noCount * .12));
+      }
     }
-  }
+  });
+
+  // Enable dodging once cursor enters the ask section
+  section.addEventListener('mouseenter', () => { dodgeEnabled = true; });
+  section.addEventListener('mouseleave', () => { dodgeEnabled = false; });
 
   /* ════════════════
      YES — PETAL BURST
